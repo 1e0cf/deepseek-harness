@@ -188,6 +188,10 @@ export class ReactLoopAgent implements Agent {
 
   cancel(cause: AgentCancelCause, options: CancelOptions = {}): void {
     try {
+      // Announced before the queue is cleared, so a supervisor listener reads the
+      // pending input this cancellation is about. A throwing listener cannot keep
+      // the abort below from running: the finally still owns it.
+      this.dispatch.emit('agent/cancel-requested', { cause })
       if (!options.keepInbox) this.inbox.clear()
     } finally {
       // Queue persistence must not prevent cancellation of admitted work.
@@ -196,6 +200,15 @@ export class ReactLoopAgent implements Agent {
         this.phase.abort.abort(cause)
       }
     }
+  }
+
+  /**
+   * Run the pending inbox item an outstanding checkpoint left behind, without
+   * inserting a new one. Recovery resumes exact input this way; anything else
+   * is a no-op, so a supervisor never has to reason about the driver phase.
+   */
+  wakePending(): void {
+    if (this.phase.kind === 'idle' && this.inbox.hasPending) this.wakeDriver()
   }
 
   runMaintenance<T>(job: (signal: AbortSignal) => Promise<T>): Promise<T> {
