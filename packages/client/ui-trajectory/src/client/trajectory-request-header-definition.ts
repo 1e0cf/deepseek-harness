@@ -90,10 +90,14 @@ function trajectorySystemMessageDefinition(inspect: SystemPromptInspector): Conv
       }
       const prompt = state?.introduced
       // An update that only clears or retires sources has no text but still presents its per-source reading.
-      return prompt !== undefined && (prompt.text !== '' || prompt.message !== undefined)
-        && context.start?.event.type === 'system/message' && context.start.event.surfaceOp === 'append'
-        ? trajectoryNode(context, prompt.seq, { kind: 'system-prompt', prompt })
-        : null
+      if (prompt !== undefined && (prompt.text !== '' || prompt.message !== undefined)
+        && context.start?.event.type === 'system/message' && context.start.event.surfaceOp === 'append') {
+        return trajectoryNode(context, prompt.seq, { kind: 'system-prompt', prompt })
+      }
+      // Prepending an unloaded replacement endpoint can invalidate a synthetic
+      // header. Retain its identity while withdrawing its contribution.
+      const current = context.current.get('trajectory')
+      return current == null ? null : { ...current, data: { kind: 'hidden' } }
     },
   }
 }
