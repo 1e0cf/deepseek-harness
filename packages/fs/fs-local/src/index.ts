@@ -12,7 +12,7 @@ import { watch } from 'chokidar'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import z from '@deepseek-ai/schemastery'
-import { FileSystem, FsError, type FsVersion } from '@deepseek-ai/dsh-fs'
+import { FileSystem, FsError, type FsPathOptions, type FsResolveOptions, type FsVersion } from '@deepseek-ai/dsh-fs'
 import type {
   FsDeleteOutcome,
   FsMoveOutcome,
@@ -26,7 +26,7 @@ import type {
   FsWriteBytesOutcome,
   FsWriteOutcome,
 } from '@deepseek-ai/dsh-fs'
-import { expandHomePrefix, localFileOperation, readByteWindow, streamWholeText } from './fsio.ts'
+import { expandPathPrefix, localFileOperation, readByteWindow, streamWholeText } from './fsio.ts'
 import { fileOperations, type FileOperationHooks, type SharedFileOperations } from '@deepseek-ai/dsh-util-file-operations'
 
 export type { FileOperationHooks } from '@deepseek-ai/dsh-util-file-operations'
@@ -105,7 +105,8 @@ export class LocalFileSystem extends FileSystem {
     }
     this.config = resolved
     this.files = fileOperations((request, signal) => localFileOperation(request, signal, this.internals), {
-      keyOf: real => real, pathOf: target => target.targetKey, cwd: resolved.cwd, expandPath: expandHomePrefix,
+      keyOf: real => real, pathOf: target => target.targetKey, cwd: resolved.cwd,
+      expandPath: (path, context) => expandPathPrefix(path, context.env),
       basisMaxBytes: resolved.diffBasisMaxBytes,
     })
   }
@@ -134,7 +135,7 @@ export class LocalFileSystem extends FileSystem {
     return acquire(0)
   }
 
-  override resolve(path: string, opts?: { cwd?: string; signal?: AbortSignal }): Promise<FsTarget> {
+  override resolve(path: string, opts?: FsResolveOptions): Promise<FsTarget> {
     return this.files.resolve(path, opts)
   }
 
@@ -159,7 +160,7 @@ export class LocalFileSystem extends FileSystem {
     return this.files.stat(target, signal)
   }
 
-  override lstat(path: string, opts?: { cwd?: string }, signal?: AbortSignal): Promise<FsPathInfo | undefined> {
+  override lstat(path: string, opts?: FsPathOptions, signal?: AbortSignal): Promise<FsPathInfo | undefined> {
     return this.files.lstat(path, opts, signal)
   }
 

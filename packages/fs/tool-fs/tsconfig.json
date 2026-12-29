@@ -73,6 +73,12 @@
     },
     {
       "path": "../../experimental/exec-host"
+    },
+    {
+      "path": "../../shell/shell-env"
+    },
+    {
+      "path": "../../subprocess/subprocess"
     }
   ]
 }

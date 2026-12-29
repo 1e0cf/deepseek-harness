@@ -8,7 +8,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { ExecHostRegistry } from '@deepseek-ai/dsh-exec-host'
-import type { FileSystem } from '@deepseek-ai/dsh-fs'
+import type { FileSystem, FsResolveOptions } from '@deepseek-ai/dsh-fs'
 import type { EscalationHost, SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import { remoteSandboxPolicy } from '@deepseek-ai/dsh-sandbox'
 import { HostUnavailableError, type ToolHostTarget, type ToolExecution } from '@deepseek-ai/dsh-tools'
@@ -24,8 +24,8 @@ export type FileOperations = Pick<FileSystem,
 /** Files of one call's execution host. */
 export interface CallFiles {
   readonly fs: FileOperations
-  /** Options for `fs.resolve()` and `fs.lstat()`: the working directory and the call's cancellation. */
-  readonly resolveOptions: { readonly cwd?: string; readonly signal?: AbortSignal }
+  /** Options for `fs.resolve()` and `fs.lstat()`: the working directory, variable environment, and the call's cancellation. */
+  readonly resolveOptions: FsResolveOptions
 }
 
 /**

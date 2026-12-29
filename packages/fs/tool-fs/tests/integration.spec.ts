@@ -57,6 +57,7 @@ function notObservedDiagnostic(path: string): string {
 }
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   await fiber.dispose()
   await rm(dir, { recursive: true, force: true })
 })
@@ -80,6 +81,27 @@ describe('guarded deployment (with dsh-fs-observation-policy)', () => {
   })
 
   describe('write → disk', () => {
+    it('expands shell-visible variables in read/write/edit paths and fails on unset variables', async () => {
+      vi.stubEnv('TEST_WORKSPACE_PATH', dir)
+      ctx.provide('shellEnv', { collect: () => ({ DSH_TEST_WORKSPACE: dir }) } as never)
+      const systemPath = '$TEST_WORKSPACE_PATH/system.txt'
+      expect((await call('write', { file_path: systemPath, content: 'system env' })).isError).toBe(false)
+      expect(await readFile(join(dir, 'system.txt'), 'utf8')).toBe('system env')
+      expect((await call('read', { file_path: systemPath })).isError).toBe(false)
+      expect((await call('edit', { file_path: systemPath, old_string: 'system', new_string: 'changed' })).isError).toBe(false)
+      expect(await readFile(join(dir, 'system.txt'), 'utf8')).toBe('changed env')
+
+      const dshPath = '$DSH_TEST_WORKSPACE/workspace.txt'
+      expect((await call('write', { file_path: dshPath, content: 'dsh env' })).isError).toBe(false)
+      expect(await readFile(join(dir, 'workspace.txt'), 'utf8')).toBe('dsh env')
+      expect((await call('read', { file_path: dshPath })).isError).toBe(false)
+
+      const unset = await call('write', { file_path: '$TEST_UNSET_VAR/nope.txt', content: 'x' })
+      expect(unset.isError).toBe(true)
+      expect(text(unset)).toContain('variable $TEST_UNSET_VAR is not set')
+      await expect(readFile(join(dir, 'nope.txt'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    })
+
     it('without read, creates and edits a new file while protecting unobserved existing files', async () => {
       await fiber.dispose()
       fiber = await ctx.plugin(ToolFs, { read: false })

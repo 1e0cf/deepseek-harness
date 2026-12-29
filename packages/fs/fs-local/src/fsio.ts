@@ -83,6 +83,76 @@ export function expandHomePrefix(requested: string): string {
   return requested
 }
 
+const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/**
+ * Expand `$NAME` and `${NAME}` references in a requested path against an explicit variable environment.
+ * A reference to an unset or empty variable fails with `FS_VARIABLE_UNSET` instead of substituting an empty
+ * string. `\$` produces a literal `$`; a lone `$` not followed by a name or `{` stays literal.
+ * @param requested - requested path whose variable references expand.
+ * @param env - variable environment for this call.
+ * @returns the path with known variable references replaced.
+ * @throws FsError `FS_VARIABLE_UNSET` for an unset/empty variable or a malformed `${...}` reference.
+ */
+export function expandPathVariables(requested: string, env: Readonly<Record<string, string>>): string {
+  let expanded = ''
+  let index = 0
+  while (index < requested.length) {
+    const char = requested[index] as string
+    if (char === '\\' && requested[index + 1] === '$') {
+      expanded += '$'
+      index += 2
+      continue
+    }
+    if (char !== '$') {
+      expanded += char
+      index += 1
+      continue
+    }
+    const next = index + 1
+    let name: string
+    let end: number
+    if (requested[next] === '{') {
+      const close = requested.indexOf('}', next + 1)
+      if (close === -1) throw new FsError(`malformed variable reference in "${requested}": missing }`, 'FS_VARIABLE_UNSET')
+      name = requested.slice(next + 1, close)
+      end = close + 1
+      if (!VARIABLE_NAME.test(name)) {
+        throw new FsError(`malformed variable reference "$${requested.slice(index + 1, end)}" in path; use $NAME or \${NAME}`, 'FS_VARIABLE_UNSET')
+      }
+    } else {
+      const match = /^[A-Za-z_][A-Za-z0-9_]*/.exec(requested.slice(next))
+      if (match === null) {
+        expanded += '$'
+        index += 1
+        continue
+      }
+      name = match[0]
+      end = next + name.length
+    }
+    const value = Object.hasOwn(env, name) ? env[name] : undefined
+    if (value === undefined) throw new FsError(`variable $${name} is not set`, 'FS_VARIABLE_UNSET')
+    if (value.length === 0) throw new FsError(`variable $${name} is empty`, 'FS_VARIABLE_UNSET')
+    expanded += value
+    index = end
+  }
+  return expanded
+}
+
+/**
+ * Rewrite a requested path for the local backend: a leading `~` becomes the home directory, then
+ * `$NAME`/`${NAME}` references expand against `env` when the caller supplied one. Without an explicit
+ * environment the variable syntax stays literal, preserving the backend's old path behaviour for callers
+ * that do not ask for expansion.
+ * @param requested - requested path from a model, plugin, or other caller.
+ * @param env - variable environment for this call, or undefined to leave `$` syntax literal.
+ * @returns the rewritten path.
+ */
+export function expandPathPrefix(requested: string, env?: Readonly<Record<string, string>>): string {
+  const home = expandHomePrefix(requested)
+  return env === undefined ? home : expandPathVariables(home, env)
+}
+
 function throwIfAborted(signal: AbortSignal | undefined, verb: string): void {
   if (signal?.aborted) throw new FsError(`${verb} aborted`, 'FS_ABORTED')
 }

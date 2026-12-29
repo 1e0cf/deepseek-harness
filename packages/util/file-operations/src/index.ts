@@ -877,7 +877,12 @@ export interface SharedFileOperations extends Pick<FileSystem,
    */
   readRegular(
     path: string,
-    options?: { readonly cwd?: string; readonly signal?: AbortSignal; readonly streamMinSize?: number },
+    options?: {
+      readonly cwd?: string
+      readonly env?: Readonly<Record<string, string>> | undefined
+      readonly signal?: AbortSignal
+      readonly streamMinSize?: number
+    },
   ): Promise<RegularReadResult>
 }
 
@@ -895,12 +900,20 @@ export function fileOperations(run: FileOperationRunner, options: {
   readonly keyOf: (real: string) => string
   readonly pathOf: (target: FsTarget) => string
   readonly cwd: string | undefined
-  readonly expandPath?: (path: string) => string
+  /**
+   * Rewrite a requested path before an operation resolves it. `env` is the
+   * caller-supplied variable environment for this call, when any.
+   */
+  readonly expandPath?: (path: string, context: {
+    readonly cwd: string | undefined
+    readonly env?: Readonly<Record<string, string>> | undefined
+  }) => string
   readonly basisMaxBytes: number
   readonly maxTextUnits?: number
 }): SharedFileOperations {
   const { keyOf, pathOf, basisMaxBytes } = options
-  const expand = options.expandPath ?? (path => path)
+  const expand = (path: string, cwd: string | undefined, env: Readonly<Record<string, string>> | undefined): string =>
+    options.expandPath === undefined ? path : options.expandPath(path, { cwd, env })
   const checked = async <T>(verb: string, signal: AbortSignal | undefined, operation: () => Promise<T>): Promise<T> => {
     const abort = (): void => { if (signal?.aborted === true) throw new FsError(`${verb} aborted`, 'FS_ABORTED') }
     abort()
@@ -926,8 +939,10 @@ export function fileOperations(run: FileOperationRunner, options: {
   const cwdOf = (cwd: string | undefined): string | undefined => cwd ?? options.cwd
   return {
     async resolve(path, opts) {
+      const cwd = cwdOf(opts?.cwd)
+      const expanded = expand(path, cwd, opts?.env)
       const { display, real } = await checked(
-        'resolve', opts?.signal, () => run({ op: 'resolve', path: expand(path), cwd: cwdOf(opts?.cwd) }, opts?.signal),
+        'resolve', opts?.signal, () => run({ op: 'resolve', path: expanded, cwd }, opts?.signal),
       )
       return targetOf(display, real)
     },
@@ -938,16 +953,20 @@ export function fileOperations(run: FileOperationRunner, options: {
       return info === null ? undefined : statInfo(info)
     },
     async lstat(path, opts, signal) {
-      const info = await checked('lstat', signal, () => run({ op: 'lstat', path: expand(path), cwd: cwdOf(opts?.cwd) }, signal))
+      const cwd = cwdOf(opts?.cwd)
+      const expanded = expand(path, cwd, opts?.env)
+      const info = await checked('lstat', signal, () => run({ op: 'lstat', path: expanded, cwd }, signal))
       return info === null ? undefined : metadata(info)
     },
     readText: (target, signal) => run({ op: 'read', path: pathOf(target), display: target.displayPath }, signal),
     async readRegular(path, opts) {
+      const cwd = cwdOf(opts?.cwd)
+      const expanded = expand(path, cwd, opts?.env)
       const outcome = await checked(
         'read',
         opts?.signal,
         () => run({
-          op: 'readRegular', path: expand(path), cwd: cwdOf(opts?.cwd),
+          op: 'readRegular', path: expanded, cwd,
           ...opts?.streamMinSize === undefined ? {} : { streamMinSize: opts.streamMinSize },
         }, opts?.signal),
       )

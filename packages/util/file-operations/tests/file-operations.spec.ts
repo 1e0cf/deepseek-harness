@@ -305,6 +305,24 @@ describe('fileOperations', () => {
     expect(await files.lstat('~/a.txt')).toBeUndefined()
   })
 
+  it('passes each call directory and variable environment to expandPath', async (context) => {
+    const dir = await testDirectory(context)
+    const seen: Array<{ path: string; cwd: string | undefined; env: unknown }> = []
+    const files = fileOperations(runnerIn(dir), {
+      ...options,
+      cwd: dir,
+      expandPath: (requested, expansion) => {
+        seen.push({ path: requested, cwd: expansion.cwd, env: expansion.env })
+        return requested.replace('$ROOT', dir)
+      },
+    })
+    const env = { ROOT: dir }
+    expect((await files.resolve('$ROOT/a.txt', { env })).displayPath).toBe(path.join(dir, 'a.txt'))
+    expect(seen.at(-1)).toEqual({ path: '$ROOT/a.txt', cwd: dir, env })
+    await files.lstat('$ROOT/a.txt', { env })
+    expect(seen.at(-1)).toEqual({ path: '$ROOT/a.txt', cwd: dir, env })
+  })
+
   it('reads only the requested byte window through the shared operations', async (context) => {
     const dir = await testDirectory(context)
     await writeFile(path.join(dir, 'window'), 'abcd')

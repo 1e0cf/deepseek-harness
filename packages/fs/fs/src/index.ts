@@ -53,6 +53,26 @@ export type {
   FsWriteOutcome,
 } from './types.ts'
 
+/**
+ * Options shared by path-resolving filesystem calls. `env` carries the
+ * variable environment the caller wants expanded in requested paths (for
+ * example the shell environment a tool call runs with); a backend that expands
+ * variables reports unset or empty variables as an error instead of resolving
+ * an empty spelling.
+ */
+export interface FsPathOptions {
+  /** Directory relative paths resolve against. */
+  readonly cwd?: string
+  /** Variable environment for `$NAME` / `${NAME}` expansion in a requested path. */
+  readonly env?: Readonly<Record<string, string>>
+}
+
+/** Options for {@link FileSystem.resolve}: a path context plus cancellation. */
+export interface FsResolveOptions extends FsPathOptions {
+  /** Cancels resolution. */
+  readonly signal?: AbortSignal
+}
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     fs: FileSystem
@@ -157,7 +177,7 @@ export abstract class FileSystem extends Service {
    * @param opts - optional cwd override and cancellation signal.
    * @returns the stable target; the same file yields the same `targetKey`.
    */
-  abstract resolve(path: string, opts?: { cwd?: string; signal?: AbortSignal }): Promise<FsTarget>
+  abstract resolve(path: string, opts?: FsResolveOptions): Promise<FsTarget>
 
   /**
    * Return the canonical absolute path a subprocess in this filesystem's
@@ -222,7 +242,7 @@ export abstract class FileSystem extends Service {
    * @param signal - aborts the metadata round-trip.
    * @returns metadata only, never content; undefined for an absent path.
    */
-  abstract lstat(path: string, opts?: { cwd?: string }, signal?: AbortSignal): Promise<FsPathInfo | undefined>
+  abstract lstat(path: string, opts?: FsPathOptions, signal?: AbortSignal): Promise<FsPathInfo | undefined>
 
   /**
    * Read the whole regular text file as a single decoded string.

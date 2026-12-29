@@ -182,6 +182,34 @@ describe('home prefix', () => {
   })
 })
 
+describe('variable expansion', () => {
+  it('expands call-environment variables in resolve and lstat targets', async () => {
+    await writeFile(join(dir, 'note.txt'), 'expanded note')
+    const target = await fs.resolve('$WORKSPACE/note.txt', { env: { WORKSPACE: dir } })
+    expect(target.displayPath).toBe(join(dir, 'note.txt'))
+    expect(await fs.readText(target)).toBe('expanded note')
+    expect((await fs.lstat('${WORKSPACE}/note.txt', { env: { WORKSPACE: dir } }))?.type).toBe('file')
+  })
+
+  it('fails for unset or empty variables and performs no resolution', async () => {
+    await expect(fs.resolve('$UNSET/note.txt', { env: {} })).rejects.toMatchObject({
+      code: 'FS_VARIABLE_UNSET',
+      message: 'variable $UNSET is not set',
+    })
+    await expect(fs.resolve('$EMPTY/note.txt', { env: { EMPTY: '' } })).rejects.toMatchObject({
+      code: 'FS_VARIABLE_UNSET',
+      message: 'variable $EMPTY is empty',
+    })
+    await expect(fs.lstat('$UNSET/note.txt', { env: {} })).rejects.toMatchObject({ code: 'FS_VARIABLE_UNSET' })
+  })
+
+  it('leaves variable syntax literal without an environment and supports a literal dollar', async () => {
+    expect((await fs.resolve('$WORKSPACE/note.txt')).displayPath).toBe(join(dir, '$WORKSPACE', 'note.txt'))
+    expect((await fs.resolve('\\$WORKSPACE/note.txt', { env: { WORKSPACE: dir } })).displayPath)
+      .toBe(join(dir, '$WORKSPACE', 'note.txt'))
+  })
+})
+
 describe('stat', () => {
   it('returns file metadata, directory type, and undefined for absent', async () => {
     await writeFile(join(dir, 'a.txt'), 'hello')

@@ -10,7 +10,7 @@ import { chmod, mkdtemp, readFile, rename, rm, stat, symlink, unlink, writeFile,
 import { tmpdir } from 'node:os'
 import { basename, isAbsolute, join, parse, relative, resolve } from 'node:path'
 import { createServer } from 'node:net'
-import { localFileOperation, readByteWindow, streamWholeText } from '../src/fsio.ts'
+import { expandPathPrefix, expandPathVariables, localFileOperation, readByteWindow, streamWholeText } from '../src/fsio.ts'
 import type { LocalTarget } from '../src/fsio.ts'
 import { fileOperations, type FileOperationHooks } from '@deepseek-ai/dsh-util-file-operations'
 import { copyFileDaclWin32, readFileDaclWin32 } from '../src/win32.ts'
@@ -26,6 +26,48 @@ afterEach(async () => {
 })
 
 const localTarget = (path: string): LocalTarget => ({ displayPath: path, targetKey: brandString<FsTargetKey>(path) })
+
+describe('expandPathPrefix', () => {
+  it('expands $NAME and ${NAME} from an explicit environment', () => {
+    const env = { PRESET: '/shared/preset', GLOBAL: '/dsh/global' }
+    expect(expandPathVariables('$PRESET/notes.md', env)).toBe('/shared/preset/notes.md')
+    expect(expandPathVariables('${GLOBAL}/dsh/facts.md', env)).toBe('/dsh/global/dsh/facts.md')
+    expect(expandPathVariables('$PRESET/a$GLOBAL/b', env)).toBe('/shared/preset/a/dsh/global/b')
+  })
+
+  it('fails for an unset or empty variable instead of resolving an empty path segment', () => {
+    expect(() => expandPathVariables('$UNSET/file', {})).toThrowError('variable $UNSET is not set')
+    try {
+      expandPathVariables('$UNSET/file', {})
+    } catch (error) {
+      expect(error).toMatchObject({ code: 'FS_VARIABLE_UNSET' })
+    }
+    expect(() => expandPathVariables('$EMPTY/file', { EMPTY: '' })).toThrowError('variable $EMPTY is empty')
+    expect(() => expandPathVariables('${BAD-NAME}/file', {})).toThrowError(/malformed variable reference/)
+    expect(() => expandPathVariables('${OPEN/file', {})).toThrowError(/malformed variable reference/)
+  })
+
+  it('allows escaping a literal dollar and leaves lone dollars and malformed names alone', () => {
+    const env = { ROOT: '/root' }
+    expect(expandPathVariables('\\$ROOT/file', env)).toBe('$ROOT/file')
+    expect(expandPathVariables('a/$/b', env)).toBe('a/$/b')
+    expect(expandPathVariables('$1/file', env)).toBe('$1/file')
+    expect(expandPathVariables('price$-file', env)).toBe('price$-file')
+  })
+
+  it('keeps variable syntax literal without an explicit environment and still expands a home prefix', () => {
+    expect(expandPathPrefix('$ROOT/file')).toBe('$ROOT/file')
+    const home = '/home/test-user'
+    vi.stubEnv('HOME', home)
+    vi.stubEnv('USERPROFILE', home)
+    try {
+      expect(expandPathPrefix('~/file', { ROOT: '/root' })).toBe(`${home}/file`)
+      expect(expandPathPrefix('$ROOT/file', { ROOT: '/root' })).toBe('/root/file')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
 
 type Fsio = Pick<typeof import('../src/fsio.ts'), 'localFileOperation'>
 

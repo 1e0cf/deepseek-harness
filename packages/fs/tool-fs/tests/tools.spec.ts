@@ -153,11 +153,33 @@ describe('current directory resolution', () => {
     ctx.provide('workingDirectory', { ensure })
     const agent = { session: { header: { cwd: '/original/project' } } }
     const exec = { agent, signal: testToolSignal }
-    expect(await sessionResolveOptions(ctx, exec as never)).toEqual({ cwd: '/current/project', signal: testToolSignal })
+    const options = await sessionResolveOptions(ctx, exec as never)
+    expect(options).toMatchObject({ cwd: '/current/project', signal: testToolSignal })
+    expect(options.env).toBeDefined()
     expect(ensure).toHaveBeenCalledWith(agent, testToolSignal)
-    expect(await sessionResolveOptions(ctx, { signal: testToolSignal } as never)).toEqual({ signal: testToolSignal })
+    const nonAgent = await sessionResolveOptions(ctx, { signal: testToolSignal } as never)
+    expect(nonAgent).toMatchObject({ signal: testToolSignal })
+    expect(nonAgent.cwd).toBeUndefined()
     expect(ensure).toHaveBeenCalledTimes(1)
     await ctx.fiber.dispose()
+  })
+
+  it('layers the scrubbed system environment under the DSH shell environment', async () => {
+    const ctx = new Context()
+    ctx.provide('shellEnv', { collect: () => ({ DSH_HOME: '/managed-dsh', DSH_CURRENT_WORKSPACE: '/w/current' }) } as never)
+    vi.stubEnv('TEST_PLAIN_VAR', 'plain-value')
+    vi.stubEnv('DSH_HOME', '/inherited-dsh-must-be-scrubbed')
+    try {
+      const options = await sessionResolveOptions(ctx, { signal: testToolSignal } as never)
+      expect(options.env).toMatchObject({
+        TEST_PLAIN_VAR: 'plain-value',
+        DSH_HOME: '/managed-dsh',
+        DSH_CURRENT_WORKSPACE: '/w/current',
+      })
+    } finally {
+      vi.unstubAllEnvs()
+      await ctx.fiber.dispose()
+    }
   })
 })
 
