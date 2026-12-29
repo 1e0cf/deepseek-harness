@@ -793,6 +793,15 @@ function carriedChunks(
   return localClosure(chunks, entryFileName)
 }
 
+/** Physical path of an existing module file, so symlinked roots compare as one module identity. */
+function canonicalModulePath(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolvePath(path)
+  }
+}
+
 /**
  * Resolve every import of a provided module id to the chunk of the file that re-exports it, and record which modules
  * require it. The file that provides the id keeps its own import, which Rolldown bundles into that chunk; every other
@@ -812,8 +821,8 @@ function providedExternalPlugin(
     // Either half of the same file provides: the source the entry names, or its `lib/types` counterpart, which the
     // artifact pass bundles and every importer sees.
     for (const { id: provide, input, file } of provided) {
-      owners.set(resolvePath(packageDir, file), provide)
-      owners.set(resolvePath(packageDir, input), provide)
+      owners.set(canonicalModulePath(resolvePath(packageDir, file)), provide)
+      owners.set(canonicalModulePath(resolvePath(packageDir, input)), provide)
     }
   }
   /** Provided ids each module imports, keyed by module id. */
@@ -828,8 +837,11 @@ function providedExternalPlugin(
         order: 'pre',
         handler(source: string, importer: string | undefined) {
           if (!ids.has(source)) return null
-          if (importer !== undefined && owners.get(resolvePath(importer)) === source) return null
-          if (importer !== undefined) imported.set(importer, new Set(imported.get(importer)).add(source))
+          if (importer !== undefined && owners.get(canonicalModulePath(importer)) === source) return null
+          if (importer !== undefined) {
+            const key = canonicalModulePath(importer)
+            imported.set(key, new Set(imported.get(key)).add(source))
+          }
           return { id: source, external: true }
         },
       },
@@ -1517,7 +1529,7 @@ function clientConfig(
         if (provided !== undefined) {
           for (const { chunk: file, id: provide } of provided) {
             if (file === chunk.fileName) continue
-            const imports = chunk.moduleIds.some(module => providedExternal.imported.get(module)?.has(provide) === true)
+            const imports = chunk.moduleIds.some(module => providedExternal.imported.get(canonicalModulePath(module))?.has(provide) === true)
             if (imports || isPackageEntry) required.add(file)
           }
         }

@@ -932,6 +932,49 @@ Types: [Scoped](scope.md)
 
 Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
 
+<a id="agentbefore-dispose--serial"></a>
+
+#### `agent/before-dispose` — serial
+
+A disposal is about to cancel and quiesce the driver. A supervisor checkpoints the outstanding work here, while the agent is still alive.
+
+```ts cordis-catalog
+/**
+ * A disposal is about to cancel and quiesce the driver. A supervisor
+ * checkpoints the outstanding work here, while the agent is still alive.
+ * @param payload.agent - the agent about to be disposed.
+ * @param payload.cancelOptions - the cancellation options the disposal will apply.
+ * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+ * @mode serial
+ */
+'agent/before-dispose'(this: Context, payload: { agent: Agent; cancelOptions: CancelOptions }): void | Promise<void>
+```
+
+Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
+
+<a id="agentcancel-requested--emit"></a>
+
+#### `agent/cancel-requested` — emit
+
+A cancel was requested, before the inbox is cleared and the active activity is aborted. A supervisor inspects the cause here to tell a user stop from an internal cancellation.
+
+```ts cordis-catalog
+/**
+ * A cancel was requested, before the inbox is cleared and the active
+ * activity is aborted. A supervisor inspects the cause here to tell a user
+ * stop from an internal cancellation.
+ * @param payload.agent - the agent being cancelled.
+ * @param payload.cause - the caller intent carried by the active operation.
+ * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+ * @mode emit
+ */
+'agent/cancel-requested'(this: Scoped<Agent>, payload: { agent: Agent; cause: AgentCancelCause }): void
+```
+
+Types: [Scoped](scope.md)
+
+Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
+
 <a id="agentcreated--serial"></a>
 
 #### `agent/created` — serial

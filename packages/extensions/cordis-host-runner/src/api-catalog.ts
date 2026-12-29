@@ -6824,6 +6824,22 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'payload', description: '.frame - one ordered start, chunk, or end publication. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.' }],
   },
   {
+    name: 'agent/before-dispose',
+    mode: 'serial',
+    signature: '\'agent/before-dispose\'(this: Context, payload: { agent: Agent; cancelOptions: CancelOptions }): void | Promise<void>',
+    summary: 'A disposal is about to cancel and quiesce the driver.',
+    description: 'A disposal is about to cancel and quiesce the driver. A supervisor checkpoints the outstanding work here, while the agent is still alive.',
+    parameters: [{ name: 'payload', description: '.cancelOptions - the cancellation options the disposal will apply. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.' }],
+  },
+  {
+    name: 'agent/cancel-requested',
+    mode: 'emit',
+    signature: '\'agent/cancel-requested\'(this: Scoped<Agent>, payload: { agent: Agent; cause: AgentCancelCause }): void',
+    summary: 'A cancel was requested, before the inbox is cleared and the active activity is aborted.',
+    description: 'A cancel was requested, before the inbox is cleared and the active activity is aborted. A supervisor inspects the cause here to tell a user stop from an internal cancellation.',
+    parameters: [{ name: 'payload', description: '.cause - the caller intent carried by the active operation. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.' }],
+  },
+  {
     name: 'agent/created',
     mode: 'serial',
     signature: '\'agent/created\'(this: Scoped<Agent>, payload: { agent: Agent; source: SessionStartSource; signal?: AbortSignal }): undefined | Promise<undefined>',
@@ -7200,6 +7216,22 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'payload', description: '.change - fresh current projection or clear tombstone.' }],
   },
   {
+    name: 'hmr/after-reload',
+    mode: 'serial',
+    signature: '\'hmr/after-reload\'(payload: { id: string; kind: \'config\'; filename: string }): void | Promise<void>',
+    summary: 'A configuration reload finished and every plugin is mounted again.',
+    description: 'A configuration reload finished and every plugin is mounted again.',
+    parameters: [{ name: 'payload', description: '.filename Watched configuration file that triggered it.' }],
+  },
+  {
+    name: 'hmr/before-reload',
+    mode: 'serial',
+    signature: '\'hmr/before-reload\'(payload: { id: string; kind: \'config\'; filename: string }): void | Promise<void>',
+    summary: 'A configuration reload is about to run, before anything is replaced.',
+    description: 'A configuration reload is about to run, before anything is replaced. A supervisor checkpoints in-flight work here, while the old plugins are still mounted.',
+    parameters: [{ name: 'payload', description: '.filename Watched configuration file that triggered it.' }],
+  },
+  {
     name: 'hmr/change',
     mode: 'emit',
     signature: '\'hmr/change\'(url: string): void',
@@ -7214,6 +7246,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     summary: 'Module replacements have finished loading.',
     description: 'Module replacements have finished loading.',
     parameters: [{ name: 'reloads', description: 'Replaced plugins and their module locations.' }],
+  },
+  {
+    name: 'hmr/reload-failed',
+    mode: 'serial',
+    signature: '\'hmr/reload-failed\'(payload: { id: string; kind: \'config\'; filename: string; error: unknown }): void | Promise<void>',
+    summary: 'A configuration reload failed; the host keeps running on the previous plugin set and a supervisor recovers the checkpoint made before it.',
+    description: 'A configuration reload failed; the host keeps running on the previous plugin set and a supervisor recovers the checkpoint made before it.',
+    parameters: [{ name: 'payload', description: '.error Why the reload failed.' }],
   },
   {
     name: 'im/activity',
@@ -8218,6 +8258,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'CachedSnapshotOptions',
     declaration: 'export interface CachedSnapshotOptions {\n    readonly acceptLowerFormatVersion?: boolean;\n}',
+  },
+  {
+    name: 'CancelOptions',
+    declaration: 'export interface CancelOptions {\n    keepInbox?: boolean | undefined;\n}',
   },
   {
     name: 'ChangeRequestActivity',
