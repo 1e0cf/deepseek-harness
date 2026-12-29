@@ -712,6 +712,42 @@ Source: [`packages/boot/app-boot/src/index.ts`](../../packages/boot/app-boot/src
 
 ### `hmr/*` events
 
+<a id="hmrafter-reload--serial"></a>
+
+#### `hmr/after-reload` — serial
+
+A configuration reload finished and every plugin is mounted again.
+
+```ts cordis-catalog
+/** A configuration reload finished and every plugin is mounted again.
+ * @mode serial
+ * @param payload.id Identity carried by the matching `hmr/before-reload`.
+ * @param payload.filename Watched configuration file that triggered it.
+ */
+'hmr/after-reload'(payload: { id: string; kind: 'config'; filename: string }): void | Promise<void>
+```
+
+Source: [`packages/boot/hmr/src/index.ts`](../../packages/boot/hmr/src/index.ts)
+
+<a id="hmrbefore-reload--serial"></a>
+
+#### `hmr/before-reload` — serial
+
+A configuration reload is about to run, before anything is replaced. A supervisor checkpoints in-flight work here, while the old plugins are still mounted.
+
+```ts cordis-catalog
+/** A configuration reload is about to run, before anything is replaced.
+ * A supervisor checkpoints in-flight work here, while the old plugins are
+ * still mounted.
+ * @mode serial
+ * @param payload.id Stable identity of this reload attempt.
+ * @param payload.filename Watched configuration file that triggered it.
+ */
+'hmr/before-reload'(payload: { id: string; kind: 'config'; filename: string }): void | Promise<void>
+```
+
+Source: [`packages/boot/hmr/src/index.ts`](../../packages/boot/hmr/src/index.ts)
+
 <a id="hmrchange--emit"></a>
 
 #### `hmr/change` — emit
@@ -740,6 +776,25 @@ Module replacements have finished loading.
  * @param reloads Replaced plugins and their module locations.
  */
 'hmr/reload'(reloads: Map<Plugin, Reload>): void
+```
+
+Source: [`packages/boot/hmr/src/index.ts`](../../packages/boot/hmr/src/index.ts)
+
+<a id="hmrreload-failed--serial"></a>
+
+#### `hmr/reload-failed` — serial
+
+A configuration reload failed; the host keeps running on the previous plugin set and a supervisor recovers the checkpoint made before it.
+
+```ts cordis-catalog
+/** A configuration reload failed; the host keeps running on the previous
+ * plugin set and a supervisor recovers the checkpoint made before it.
+ * @mode serial
+ * @param payload.id Identity carried by the matching `hmr/before-reload`.
+ * @param payload.filename Watched configuration file that triggered it.
+ * @param payload.error Why the reload failed.
+ */
+'hmr/reload-failed'(payload: { id: string; kind: 'config'; filename: string; error: unknown }): void | Promise<void>
 ```
 
 Source: [`packages/boot/hmr/src/index.ts`](../../packages/boot/hmr/src/index.ts)

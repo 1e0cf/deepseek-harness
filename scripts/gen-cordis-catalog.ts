@@ -499,6 +499,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   UpdateSharePermissionsRequest: 'liveshare.md',
   Agent: 'core.md',
   AgentCancelCause: 'core.md',
+  CancelOptions: 'core.md',
   AgentFactory: 'core.md',
   AgentStartOptions: 'core.md',
   AgentStartRequest: 'core.md',
