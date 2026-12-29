@@ -38,7 +38,11 @@ describe('agent supervisor hooks', () => {
   it('announces a cancel with its cause before the inbox is cleared', async () => {
     const adapter = new MockAdapter([textResponse('unused')])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(SessionId('cancel-announced'), { provider: 'mock', model: 'mock' })
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('cancel-announced'),
+      agentOptions: { provider: 'mock', model: 'mock' },
+    })
+    const agent = handle.agent
     agent.inject(createUserMessage({ content: [{ type: 'text', text: 'queued' }], source: { kind: 'user' } }))
     const seen: { kind: string }[] = []
     let pendingWhenAnnounced: boolean | undefined
@@ -59,7 +63,11 @@ describe('agent supervisor hooks', () => {
   it('does nothing when the same hook runs with nothing pending', async () => {
     const adapter = new MockAdapter([textResponse('unused')])
     const ctx = await harness(adapter)
-    const agent = await ctx.agentLoop.create(SessionId('wake-empty'), { provider: 'mock', model: 'mock' })
+    const handle = await ctx.agents.create({
+      sessionId: SessionId('wake-empty'),
+      agentOptions: { provider: 'mock', model: 'mock' },
+    })
+    const agent = handle.agent
 
     agent.wakePending?.()
     await Promise.resolve()
